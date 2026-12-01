@@ -1,0 +1,15 @@
+[package]
+name = "polyglot"
+version = "0.1.0"
+kind = "bin"
+entry = "src/main.s"
+arch = ["x86_64"]
+os = ["linux"]
+abi = "sysv"
+assembler = "gas"
+symbol_prefix = "polyglot_"
+license = "MIT"
+repository = "https://github.com/asmrsh/polyglot"
+description = "Pure x86_64 assembly polyglot executable builder (ELF64+ZIP, ELF64+PDF, aligned prefix+payload)"
+
+[dependencies]
