@@ -16,3 +16,7 @@ Pure x86_64 Linux GAS assembly polyglot executable builder (zero libc). Combines
 asmr build
 bash tests/test_polyglot.sh
 ```
+
+## Documentation
+
+[Project documentation](https://asmrsh.github.io/polyglot/) is generated from the package manifest and assembly source. Run `asmr docs` to open the same reference locally.
