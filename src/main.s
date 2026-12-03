@@ -4,10 +4,9 @@
 #   polyglot elf-pdf <code.bin> <doc.pdf> <out>       — Valid ELF64 + Valid PDF (%PDF- within first 1024B)
 #   polyglot prefix  <prefix.bin> <code.bin> <out>    — 16-byte aligned header prefix + native payload
 
-.equ SYS_READ,   0
-.equ SYS_WRITE,  1
-.equ SYS_OPEN,   2
-.equ SYS_CLOSE,  3
+.include "gas-macros/equ.inc"
+.include "gas-macros/text.inc"
+gas_enum SYS_, 0, READ, WRITE, OPEN, CLOSE
 .equ SYS_EXIT,   60
 .equ SYS_CHMOD,  90
 
@@ -15,10 +14,7 @@
 .equ O_WRCREAT,  0x241
 .equ MODE_EXEC,  0755
 
-.equ POLYGLOT_ELF_BASE,   0x400000
-.equ POLYGLOT_ELF_HDR,    120
-.equ POLYGLOT_MAX_FILE,   524288
-.equ POLYGLOT_PDF_WINDOW, 900
+gas_equ POLYGLOT_, "ELF_BASE, 0x400000", "ELF_HDR, 120", "MAX_FILE, 524288", "PDF_WINDOW, 900"
 
 .equ ZIP_SIG_EOCD, 0x06054b50
 .equ ZIP_SIG_CDH,  0x02014b50
@@ -29,45 +25,25 @@ str_tpl_zip: .asciz "elf-zip"
 str_tpl_pdf: .asciz "elf-pdf"
 str_tpl_pfx: .asciz "prefix"
 
-msg_usage:
-    .ascii "usage: polyglot <elf-zip|elf-pdf|prefix> <file1> <file2> <out>\n"
-.equ msg_usage_len, . - msg_usage
+gas_ascii_len msg_usage, "usage: polyglot <elf-zip|elf-pdf|prefix> <file1> <file2> <out>\n"
 
-msg_ver:
-    .ascii "polyglot 0.1.0 (pure x86_64 assembly: elf-zip, elf-pdf, prefix)\n"
-.equ msg_ver_len, . - msg_ver
+gas_ascii_len msg_ver, "polyglot 0.1.0 (pure x86_64 assembly: elf-zip, elf-pdf, prefix)\n"
 
-err_mode:
-    .ascii "polyglot: error: unknown template (expected elf-zip, elf-pdf, or prefix)\n"
-.equ err_mode_len, . - err_mode
+gas_ascii_len err_mode, "polyglot: error: unknown template (expected elf-zip, elf-pdf, or prefix)\n"
 
-err_read1:
-    .ascii "polyglot: error: cannot read first input file (missing, empty, or >512 KiB)\n"
-.equ err_read1_len, . - err_read1
+gas_ascii_len err_read1, "polyglot: error: cannot read first input file (missing, empty, or >512 KiB)\n"
 
-err_read2:
-    .ascii "polyglot: error: cannot read second input file (missing, empty, or >512 KiB)\n"
-.equ err_read2_len, . - err_read2
+gas_ascii_len err_read2, "polyglot: error: cannot read second input file (missing, empty, or >512 KiB)\n"
 
-err_zip:
-    .ascii "polyglot: error: second input is not a valid ZIP archive (missing EOCD)\n"
-.equ err_zip_len, . - err_zip
+gas_ascii_len err_zip, "polyglot: error: second input is not a valid ZIP archive (missing EOCD)\n"
 
-err_pdf_sig:
-    .ascii "polyglot: error: second input does not start with %PDF-\n"
-.equ err_pdf_sig_len, . - err_pdf_sig
+gas_ascii_len err_pdf_sig, "polyglot: error: second input does not start with %PDF-\n"
 
-err_pdf_win:
-    .ascii "polyglot: error: layout conflict — ELF+code exceeds 900-byte PDF header window\n"
-.equ err_pdf_win_len, . - err_pdf_win
+gas_ascii_len err_pdf_win, "polyglot: error: layout conflict — ELF+code exceeds 900-byte PDF header window\n"
 
-err_out:
-    .ascii "polyglot: error: cannot write output file\n"
-.equ err_out_len, . - err_out
+gas_ascii_len err_out, "polyglot: error: cannot write output file\n"
 
-msg_ok:
-    .ascii "polyglot: wrote executable polyglot binary\n"
-.equ msg_ok_len, . - msg_ok
+gas_ascii_len msg_ok, "polyglot: wrote executable polyglot binary\n"
 
 pad_zeros:
     .space 16, 0

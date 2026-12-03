@@ -13,3 +13,4 @@ repository = "https://github.com/asmrsh/polyglot"
 description = "Pure x86_64 assembly polyglot executable builder (ELF64+ZIP, ELF64+PDF, aligned prefix+payload)"
 
 [dependencies]
+gas-macros = "^0.1.3"
