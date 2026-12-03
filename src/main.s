@@ -5,6 +5,7 @@
 #   polyglot prefix  <prefix.bin> <code.bin> <out>    — 16-byte aligned header prefix + native payload
 
 .include "gas-macros/equ.inc"
+.include "gas-macros/elf64.inc"
 .include "gas-macros/text.inc"
 gas_enum SYS_, 0, READ, WRITE, OPEN, CLOSE
 .equ SYS_EXIT,   60
@@ -161,36 +162,8 @@ polyglot_write_all:
 # polyglot_build_elf(rdi=code_size) -> builds 120-byte ELF64 header in pg_elf_hdr
 .globl polyglot_build_elf
 polyglot_build_elf:
-    leaq  pg_elf_hdr(%rip), %r8
-    xorq  %rcx, %rcx
-.Lbe_z:
-    movq  $0, (%r8,%rcx,8)
-    incq  %rcx
-    cmpq  $15, %rcx
-    jb    .Lbe_z
-
-    movl  $0x464c457f, 0(%r8)
-    movb  $2, 4(%r8)
-    movb  $1, 5(%r8)
-    movb  $1, 6(%r8)
-    movw  $2, 16(%r8)
-    movw  $62, 18(%r8)
-    movl  $1, 20(%r8)
-    movq  $(POLYGLOT_ELF_BASE + POLYGLOT_ELF_HDR), 24(%r8)
-    movq  $64, 32(%r8)
-    movw  $64, 52(%r8)
-    movw  $56, 54(%r8)
-    movw  $1, 56(%r8)
-
-    movl  $1, 64(%r8)
-    movl  $5, 68(%r8)
-    movq  $0, 72(%r8)
-    movq  $POLYGLOT_ELF_BASE, 80(%r8)
-    movq  $POLYGLOT_ELF_BASE, 88(%r8)
-    leaq  POLYGLOT_ELF_HDR(%rdi), %rax
-    movq  %rax, 96(%r8)
-    movq  %rax, 104(%r8)
-    movq  $0x1000, 112(%r8)
+    leaq pg_elf_hdr(%rip), %r8
+    gas_elf64_exec_header POLYGLOT_ELF_BASE
     ret
 
 # polyglot_reloc_zip(rdi=zip_buf, rsi=zip_len, rdx=delta) -> rax = 0 ok, -1 invalid ZIP
