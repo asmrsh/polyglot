@@ -12,8 +12,8 @@
 .include "asmr-reuse/gas-macros/gas_ascii_len.inc"
 .include "asmr-reuse/gas-macros/gas_enum.inc"
 .include "asmr-reuse/std/std_write.inc"
+.include "asmr-reuse/std/std_exit.inc"
 gas_enum SYS_, 1, WRITE, OPEN, CLOSE
-.equ SYS_EXIT,   60
 .equ SYS_CHMOD,  90
 
 .equ O_WRCREAT,  0x241
@@ -291,53 +291,40 @@ _start:
     linux_syscall2 $SYS_CHMOD, 32(%r13), $MODE_EXEC
 
     std_write $1, msg_ok, $msg_ok_len
-    movq  $SYS_EXIT, %rax
-    xorq  %rdi, %rdi
-    syscall
+    jmp   .Lexit_ok
 
 .Lshow_ver:
     std_write $1, msg_ver, $msg_ver_len
-    movq  $SYS_EXIT, %rax
-    xorq  %rdi, %rdi
-    syscall
+    jmp   .Lexit_ok
 
 .Lusage_ok:
     std_write $1, msg_usage, $msg_usage_len
-    movq  $SYS_EXIT, %rax
-    xorq  %rdi, %rdi
-    syscall
+.Lexit_ok:
+    std_exit $0
 
-.Lusage:
-    leaq  msg_usage(%rip), %rsi
-    movq  $msg_usage_len, %rdx
-    jmp   .Ldie
-.Lerr_mode:
-    leaq  err_mode(%rip), %rsi
-    movq  $err_mode_len, %rdx
-    jmp   .Ldie
-.Lerr_read1:
-    leaq  err_read1(%rip), %rsi
-    movq  $err_read1_len, %rdx
-    jmp   .Ldie
-.Lerr_read2:
-    leaq  err_read2(%rip), %rsi
-    movq  $err_read2_len, %rdx
-    jmp   .Ldie
-.Lerr_zip:
-    leaq  err_zip(%rip), %rsi
-    movq  $err_zip_len, %rdx
-    jmp   .Ldie
-.Lerr_pdf_sig:
-    leaq  err_pdf_sig(%rip), %rsi
-    movq  $err_pdf_sig_len, %rdx
-    jmp   .Ldie
-.Lerr_pdf_win:
-    leaq  err_pdf_win(%rip), %rsi
-    movq  $err_pdf_win_len, %rdx
-    jmp   .Ldie
-.Lerr_out:
-    leaq  err_out(%rip), %rsi
-    movq  $err_out_len, %rdx
 .Ldie:
     linux_syscall1 $SYS_WRITE, $2
-    linux_syscall1 $SYS_EXIT, $1
+    std_exit $1
+
+.macro pg_error message
+    leaq  \message(%rip), %rsi
+    movq  $\message\()_len, %rdx
+    jmp   .Ldie
+.endm
+
+.Lusage:
+    pg_error msg_usage
+.Lerr_mode:
+    pg_error err_mode
+.Lerr_read1:
+    pg_error err_read1
+.Lerr_read2:
+    pg_error err_read2
+.Lerr_zip:
+    pg_error err_zip
+.Lerr_pdf_sig:
+    pg_error err_pdf_sig
+.Lerr_pdf_win:
+    pg_error err_pdf_win
+.Lerr_out:
+    pg_error err_out
