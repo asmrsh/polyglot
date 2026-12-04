@@ -13,6 +13,7 @@ Pure x86_64 Linux GAS assembly polyglot executable builder (zero libc). Combines
 ## Build & Test
 
 ```sh
+asmr sync
 asmr build
 bash tests/test_polyglot.sh
 ```

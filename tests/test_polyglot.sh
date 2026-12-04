@@ -67,4 +67,12 @@ if ./build/polyglot elf-zip build/payload.bin build/sample.pdf build/bad 2>/dev/
   echo "ERROR: expected rejection of non-ZIP archive"
   exit 1
 fi
+truncate -s 524288 build/max.bin
+./build/polyglot prefix build/max.bin build/payload.bin build/max-prefix
+test "$(stat -c%s build/max-prefix)" -eq "$((524288 + $(stat -c%s build/payload.bin)))"
+truncate -s 524289 build/max.bin
+if ./build/polyglot prefix build/max.bin build/payload.bin build/bad 2>build/input-error; then
+  exit 1
+fi
+grep -Fq 'cannot read first input file' build/input-error
 echo "✓ polyglot all tests passed!"

@@ -4,15 +4,14 @@
 #   polyglot elf-pdf <code.bin> <doc.pdf> <out>       — Valid ELF64 + Valid PDF (%PDF- within first 1024B)
 #   polyglot prefix  <prefix.bin> <code.bin> <out>    — 16-byte aligned header prefix + native payload
 
-.include "gas-macros/stack.inc"
-.include "gas-macros/equ.inc"
-.include "gas-macros/elf64.inc"
-.include "gas-macros/text.inc"
-gas_enum SYS_, 0, READ, WRITE, OPEN, CLOSE
+.include "asmr-reuse/gas-macros/gas_equ.inc"
+.include "asmr-reuse/gas-macros/gas_elf64_exec_header.inc"
+.include "asmr-reuse/gas-macros/gas_ascii_len.inc"
+.include "asmr-reuse/gas-macros/gas_enum.inc"
+gas_enum SYS_, 1, WRITE, OPEN, CLOSE
 .equ SYS_EXIT,   60
 .equ SYS_CHMOD,  90
 
-.equ O_RDONLY,   0
 .equ O_WRCREAT,  0x241
 .equ MODE_EXEC,  0755
 
@@ -29,7 +28,7 @@ str_tpl_pfx: .asciz "prefix"
 
 gas_ascii_len msg_usage, "usage: polyglot <elf-zip|elf-pdf|prefix> <file1> <file2> <out>\n"
 
-gas_ascii_len msg_ver, "polyglot 0.1.0 (pure x86_64 assembly: elf-zip, elf-pdf, prefix)\n"
+gas_ascii_len msg_ver, "polyglot 0.1.1 (pure x86_64 assembly: elf-zip, elf-pdf, prefix)\n"
 
 gas_ascii_len err_mode, "polyglot: error: unknown template (expected elf-zip, elf-pdf, or prefix)\n"
 
@@ -53,99 +52,24 @@ pad_zeros:
 .section .bss
 .align 8
 pg_elf_hdr: .space 120
-pg_buf1:    .space 524289
-pg_buf2:    .space 524289
+pg_buf1:    .space POLYGLOT_MAX_FILE + 2
+pg_buf2:    .space POLYGLOT_MAX_FILE + 2
 
 .section .text
 
-# polyglot_streq(rdi=a, rsi=b) -> eax = 1 if equal else 0
-polyglot_streq:
-.Lse_loop:
-    movzbl (%rdi), %eax
-    movzbl (%rsi), %edx
-    cmpb  %dl, %al
-    jne   .Lse_no
-    testb %al, %al
-    jz    .Lse_yes
-    incq  %rdi
-    incq  %rsi
-    jmp   .Lse_loop
-.Lse_yes:
-    movl  $1, %eax
-    ret
-.Lse_no:
-    xorl  %eax, %eax
-    ret
-
-# polyglot_read_file(rdi=path, rsi=buf) -> rax = bytes read (1..MAX), or -1 on error
+# Return the size of a non-empty input within the supported limit.
 polyglot_read_file:
-    gas_push rbx, r12, r13
-    movq  %rsi, %r12
-
-    movq  $SYS_OPEN, %rax
-    movq  $O_RDONLY, %rsi
-    xorq  %rdx, %rdx
-    syscall
+    subq  $8, %rsp
+    movq  $POLYGLOT_MAX_FILE + 2, %rdx
+    call  std_read_file
+    addq  $8, %rsp
     testq %rax, %rax
-    js    .Lrf_err
-    movq  %rax, %rbx
-
-    xorq  %r13, %r13
-.Lrf_loop:
-    movq  $POLYGLOT_MAX_FILE + 1, %rdx
-    subq  %r13, %rdx
-    jz    .Lrf_done
-    movq  $SYS_READ, %rax
-    movq  %rbx, %rdi
-    leaq  (%r12,%r13,1), %rsi
-    syscall
-    cmpq  $0, %rax
-    jle   .Lrf_done
-    addq  %rax, %r13
-    jmp   .Lrf_loop
-.Lrf_done:
-    movq  $SYS_CLOSE, %rax
-    movq  %rbx, %rdi
-    syscall
-
-    testq %r13, %r13
-    jz    .Lrf_err
-    cmpq  $POLYGLOT_MAX_FILE, %r13
+    jle   .Lrf_err
+    cmpq  $POLYGLOT_MAX_FILE, %rax
     ja    .Lrf_err
-    movq  %r13, %rax
-    gas_pop r13, r12, rbx
     ret
 .Lrf_err:
     movq  $-1, %rax
-    gas_pop r13, r12, rbx
-    ret
-
-# polyglot_write_all(rdi=fd, rsi=buf, rdx=len) -> rax = 0 ok, -1 err
-polyglot_write_all:
-    gas_push rbx, r12, r13
-    movq  %rdi, %rbx
-    movq  %rsi, %r12
-    movq  %rdx, %r13
-.Lwa_loop:
-    testq %r13, %r13
-    jz    .Lwa_ok
-    movq  $SYS_WRITE, %rax
-    movq  %rbx, %rdi
-    movq  %r12, %rsi
-    movq  %r13, %rdx
-    syscall
-    cmpq  $0, %rax
-    jle   .Lwa_err
-    addq  %rax, %r12
-    subq  %rax, %r13
-    jmp   .Lwa_loop
-.Lwa_ok:
-    xorq  %rax, %rax
-    gas_pop r13, r12, rbx
-    ret
-.Lwa_err:
-    movq  $-1, %rax
-    gas_pop r13, r12, rbx
     ret
 
 # polyglot_build_elf(rdi=code_size) -> builds 120-byte ELF64 header in pg_elf_hdr
@@ -245,19 +169,19 @@ _start:
     xorq  %rbp, %rbp
     movq  8(%r13), %rdi
     leaq  str_tpl_zip(%rip), %rsi
-    call  polyglot_streq
+    call  mem_streq
     testl %eax, %eax
     jnz   .Lset_zip
 
     movq  8(%r13), %rdi
     leaq  str_tpl_pdf(%rip), %rsi
-    call  polyglot_streq
+    call  mem_streq
     testl %eax, %eax
     jnz   .Lset_pdf
 
     movq  8(%r13), %rdi
     leaq  str_tpl_pfx(%rip), %rsi
-    call  polyglot_streq
+    call  mem_streq
     testl %eax, %eax
     jnz   .Lset_pfx
     jmp   .Lerr_mode
@@ -334,23 +258,23 @@ _start:
     movq  %rbx, %rdi
     leaq  pg_elf_hdr(%rip), %rsi
     movq  $POLYGLOT_ELF_HDR, %rdx
-    call  polyglot_write_all
+    call  std_write_all
     testq %rax, %rax
-    js    .Lerr_out
+    jle   .Lerr_out
 
     movq  %rbx, %rdi
     leaq  pg_buf1(%rip), %rsi
     movq  %r14, %rdx
-    call  polyglot_write_all
+    call  std_write_all
     testq %rax, %rax
-    js    .Lerr_out
+    jle   .Lerr_out
 
     movq  %rbx, %rdi
     leaq  pg_buf2(%rip), %rsi
     movq  %r15, %rdx
-    call  polyglot_write_all
+    call  std_write_all
     testq %rax, %rax
-    js    .Lerr_out
+    jle   .Lerr_out
     jmp   .Lfinish_out
 
 # --- Template 3: 16-byte aligned prefix + payload ---
@@ -367,9 +291,9 @@ _start:
     movq  %rbx, %rdi
     leaq  pg_buf1(%rip), %rsi
     movq  %r14, %rdx
-    call  polyglot_write_all
+    call  std_write_all
     testq %rax, %rax
-    js    .Lerr_out
+    jle   .Lerr_out
 
     # Pad to 16-byte boundary
     movq  %r14, %rdx
@@ -380,16 +304,16 @@ _start:
     movq  %rbx, %rdi
     leaq  pad_zeros(%rip), %rsi
     movq  %rax, %rdx
-    call  polyglot_write_all
+    call  std_write_all
     testq %rax, %rax
-    js    .Lerr_out
+    jle   .Lerr_out
 .Lpfx_no_pad:
     movq  %rbx, %rdi
     leaq  pg_buf2(%rip), %rsi
     movq  %r15, %rdx
-    call  polyglot_write_all
+    call  std_write_all
     testq %rax, %rax
-    js    .Lerr_out
+    jle   .Lerr_out
 
 .Lfinish_out:
     movq  $SYS_CLOSE, %rax
