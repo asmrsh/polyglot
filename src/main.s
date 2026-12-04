@@ -4,6 +4,9 @@
 #   polyglot elf-pdf <code.bin> <doc.pdf> <out>       — Valid ELF64 + Valid PDF (%PDF- within first 1024B)
 #   polyglot prefix  <prefix.bin> <code.bin> <out>    — 16-byte aligned header prefix + native payload
 
+.include "asmr-reuse/linux/linux_syscall1.inc"
+.include "asmr-reuse/linux/linux_syscall2.inc"
+.include "asmr-reuse/linux/linux_syscall3.inc"
 .include "asmr-reuse/gas-macros/gas_equ.inc"
 .include "asmr-reuse/gas-macros/gas_elf64_exec_header.inc"
 .include "asmr-reuse/gas-macros/gas_ascii_len.inc"
@@ -246,11 +249,7 @@ _start:
     call  polyglot_build_elf
 
 .Lwrite_elf_poly:
-    movq  $SYS_OPEN, %rax
-    movq  32(%r13), %rdi
-    movq  $O_WRCREAT, %rsi
-    movq  $MODE_EXEC, %rdx
-    syscall
+    linux_syscall3 $SYS_OPEN, 32(%r13), $O_WRCREAT, $MODE_EXEC
     testq %rax, %rax
     js    .Lerr_out
     movq  %rax, %rbx
@@ -279,11 +278,7 @@ _start:
 
 # --- Template 3: 16-byte aligned prefix + payload ---
 .Ldo_prefix:
-    movq  $SYS_OPEN, %rax
-    movq  32(%r13), %rdi
-    movq  $O_WRCREAT, %rsi
-    movq  $MODE_EXEC, %rdx
-    syscall
+    linux_syscall3 $SYS_OPEN, 32(%r13), $O_WRCREAT, $MODE_EXEC
     testq %rax, %rax
     js    .Lerr_out
     movq  %rax, %rbx
@@ -316,13 +311,8 @@ _start:
     jle   .Lerr_out
 
 .Lfinish_out:
-    movq  $SYS_CLOSE, %rax
-    movq  %rbx, %rdi
-    syscall
-    movq  $SYS_CHMOD, %rax
-    movq  32(%r13), %rdi
-    movq  $MODE_EXEC, %rsi
-    syscall
+    linux_syscall1 $SYS_CLOSE, %rbx
+    linux_syscall2 $SYS_CHMOD, 32(%r13), $MODE_EXEC
 
     movq  $SYS_WRITE, %rax
     movq  $1, %rdi
@@ -385,9 +375,5 @@ _start:
     leaq  err_out(%rip), %rsi
     movq  $err_out_len, %rdx
 .Ldie:
-    movq  $SYS_WRITE, %rax
-    movq  $2, %rdi
-    syscall
-    movq  $SYS_EXIT, %rax
-    movq  $1, %rdi
-    syscall
+    linux_syscall1 $SYS_WRITE, $2
+    linux_syscall1 $SYS_EXIT, $1
