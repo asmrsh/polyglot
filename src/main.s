@@ -25,6 +25,25 @@ gas_equ POLYGLOT_, "ELF_BASE, 0x400000", "ELF_HDR, 120", "MAX_FILE, 524288", "PD
 .equ ZIP_SIG_CDH,  0x02014b50
 .equ PDF_SIG_4,    0x46445025       # "%PDF"
 
+# Select a template by comparing its name with argv[1].
+.macro pg_select_template name, target
+    movq  8(%r13), %rdi
+    leaq  \name(%rip), %rsi
+    call  mem_streq
+    testl %eax, %eax
+    jnz   \target
+.endm
+
+# Write a static buffer to the output descriptor in %rbx.
+.macro pg_write buffer, length
+    movq  %rbx, %rdi
+    leaq  \buffer(%rip), %rsi
+    movq  \length, %rdx
+    call  std_write_all
+    testq %rax, %rax
+    jle   .Lerr_out
+.endm
+
 .section .rodata
 str_tpl_zip: .asciz "elf-zip"
 str_tpl_pdf: .asciz "elf-pdf"
@@ -171,23 +190,9 @@ _start:
 
     # Identify template: 1=elf-zip, 2=elf-pdf, 3=prefix
     xorq  %rbp, %rbp
-    movq  8(%r13), %rdi
-    leaq  str_tpl_zip(%rip), %rsi
-    call  mem_streq
-    testl %eax, %eax
-    jnz   .Lset_zip
-
-    movq  8(%r13), %rdi
-    leaq  str_tpl_pdf(%rip), %rsi
-    call  mem_streq
-    testl %eax, %eax
-    jnz   .Lset_pdf
-
-    movq  8(%r13), %rdi
-    leaq  str_tpl_pfx(%rip), %rsi
-    call  mem_streq
-    testl %eax, %eax
-    jnz   .Lset_pfx
+    pg_select_template str_tpl_zip, .Lset_zip
+    pg_select_template str_tpl_pdf, .Lset_pdf
+    pg_select_template str_tpl_pfx, .Lset_pfx
     jmp   .Lerr_mode
 
 .Lset_zip:
@@ -255,26 +260,11 @@ _start:
     js    .Lerr_out
     movq  %rax, %rbx
 
-    movq  %rbx, %rdi
-    leaq  pg_elf_hdr(%rip), %rsi
-    movq  $POLYGLOT_ELF_HDR, %rdx
-    call  std_write_all
-    testq %rax, %rax
-    jle   .Lerr_out
+    pg_write pg_elf_hdr, $POLYGLOT_ELF_HDR
 
-    movq  %rbx, %rdi
-    leaq  pg_buf1(%rip), %rsi
-    movq  %r14, %rdx
-    call  std_write_all
-    testq %rax, %rax
-    jle   .Lerr_out
+    pg_write pg_buf1, %r14
 
-    movq  %rbx, %rdi
-    leaq  pg_buf2(%rip), %rsi
-    movq  %r15, %rdx
-    call  std_write_all
-    testq %rax, %rax
-    jle   .Lerr_out
+    pg_write pg_buf2, %r15
     jmp   .Lfinish_out
 
 # --- Template 3: 16-byte aligned prefix + payload ---
@@ -284,12 +274,7 @@ _start:
     js    .Lerr_out
     movq  %rax, %rbx
 
-    movq  %rbx, %rdi
-    leaq  pg_buf1(%rip), %rsi
-    movq  %r14, %rdx
-    call  std_write_all
-    testq %rax, %rax
-    jle   .Lerr_out
+    pg_write pg_buf1, %r14
 
     # Pad to 16-byte boundary
     movq  %r14, %rdx
@@ -297,19 +282,9 @@ _start:
     jz    .Lpfx_no_pad
     movq  $16, %rax
     subq  %rdx, %rax
-    movq  %rbx, %rdi
-    leaq  pad_zeros(%rip), %rsi
-    movq  %rax, %rdx
-    call  std_write_all
-    testq %rax, %rax
-    jle   .Lerr_out
+    pg_write pad_zeros, %rax
 .Lpfx_no_pad:
-    movq  %rbx, %rdi
-    leaq  pg_buf2(%rip), %rsi
-    movq  %r15, %rdx
-    call  std_write_all
-    testq %rax, %rax
-    jle   .Lerr_out
+    pg_write pg_buf2, %r15
 
 .Lfinish_out:
     linux_syscall1 $SYS_CLOSE, %rbx
