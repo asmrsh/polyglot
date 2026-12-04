@@ -4,6 +4,7 @@
 #   polyglot elf-pdf <code.bin> <doc.pdf> <out>       — Valid ELF64 + Valid PDF (%PDF- within first 1024B)
 #   polyglot prefix  <prefix.bin> <code.bin> <out>    — 16-byte aligned header prefix + native payload
 
+.include "gas-macros/stack.inc"
 .include "gas-macros/equ.inc"
 .include "gas-macros/elf64.inc"
 .include "gas-macros/text.inc"
@@ -78,9 +79,7 @@ polyglot_streq:
 
 # polyglot_read_file(rdi=path, rsi=buf) -> rax = bytes read (1..MAX), or -1 on error
 polyglot_read_file:
-    pushq %rbx
-    pushq %r12
-    pushq %r13
+    gas_push rbx, r12, r13
     movq  %rsi, %r12
 
     movq  $SYS_OPEN, %rax
@@ -114,22 +113,16 @@ polyglot_read_file:
     cmpq  $POLYGLOT_MAX_FILE, %r13
     ja    .Lrf_err
     movq  %r13, %rax
-    popq  %r13
-    popq  %r12
-    popq  %rbx
+    gas_pop r13, r12, rbx
     ret
 .Lrf_err:
     movq  $-1, %rax
-    popq  %r13
-    popq  %r12
-    popq  %rbx
+    gas_pop r13, r12, rbx
     ret
 
 # polyglot_write_all(rdi=fd, rsi=buf, rdx=len) -> rax = 0 ok, -1 err
 polyglot_write_all:
-    pushq %rbx
-    pushq %r12
-    pushq %r13
+    gas_push rbx, r12, r13
     movq  %rdi, %rbx
     movq  %rsi, %r12
     movq  %rdx, %r13
@@ -148,15 +141,11 @@ polyglot_write_all:
     jmp   .Lwa_loop
 .Lwa_ok:
     xorq  %rax, %rax
-    popq  %r13
-    popq  %r12
-    popq  %rbx
+    gas_pop r13, r12, rbx
     ret
 .Lwa_err:
     movq  $-1, %rax
-    popq  %r13
-    popq  %r12
-    popq  %rbx
+    gas_pop r13, r12, rbx
     ret
 
 # polyglot_build_elf(rdi=code_size) -> builds 120-byte ELF64 header in pg_elf_hdr
