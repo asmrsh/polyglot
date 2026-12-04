@@ -44,6 +44,13 @@ gas_equ POLYGLOT_, "ELF_BASE, 0x400000", "ELF_HDR, 120", "MAX_FILE, 524288", "PD
     jle   .Lerr_out
 .endm
 
+.macro pg_open_out
+    linux_syscall3 $SYS_OPEN, 32(%r13), $O_WRCREAT, $MODE_EXEC
+    testq %rax, %rax
+    js    .Lerr_out
+    movq  %rax, %rbx
+.endm
+
 .section .rodata
 str_tpl_zip: .asciz "elf-zip"
 str_tpl_pdf: .asciz "elf-pdf"
@@ -255,10 +262,7 @@ _start:
     call  polyglot_build_elf
 
 .Lwrite_elf_poly:
-    linux_syscall3 $SYS_OPEN, 32(%r13), $O_WRCREAT, $MODE_EXEC
-    testq %rax, %rax
-    js    .Lerr_out
-    movq  %rax, %rbx
+    pg_open_out
 
     pg_write pg_elf_hdr, $POLYGLOT_ELF_HDR
 
@@ -269,10 +273,7 @@ _start:
 
 # --- Template 3: 16-byte aligned prefix + payload ---
 .Ldo_prefix:
-    linux_syscall3 $SYS_OPEN, 32(%r13), $O_WRCREAT, $MODE_EXEC
-    testq %rax, %rax
-    js    .Lerr_out
-    movq  %rax, %rbx
+    pg_open_out
 
     pg_write pg_buf1, %r14
 
