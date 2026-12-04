@@ -4,6 +4,7 @@
 #   polyglot elf-pdf <code.bin> <doc.pdf> <out>       — Valid ELF64 + Valid PDF (%PDF- within first 1024B)
 #   polyglot prefix  <prefix.bin> <code.bin> <out>    — 16-byte aligned header prefix + native payload
 
+.include "asmr-reuse/gas-macros/gas_je_cases.inc"
 .include "asmr-reuse/linux/linux_syscall1.inc"
 .include "asmr-reuse/linux/linux_syscall2.inc"
 .include "asmr-reuse/linux/linux_syscall3.inc"
@@ -179,16 +180,10 @@ _start:
     movq  8(%r13), %rdi
     cmpb  $'-', 0(%rdi)
     jne   .Lchk_argc
-    cmpb  $'h', 1(%rdi)
-    je    .Lusage_ok
-    cmpb  $'V', 1(%rdi)
-    je    .Lshow_ver
+    gas_je_cases b, 1(%rdi), $'h', .Lusage_ok, $'V', .Lshow_ver
     cmpb  $'-', 1(%rdi)
     jne   .Lusage
-    cmpb  $'h', 2(%rdi)
-    je    .Lusage_ok
-    cmpb  $'v', 2(%rdi)
-    je    .Lshow_ver
+    gas_je_cases b, 2(%rdi), $'h', .Lusage_ok, $'v', .Lshow_ver
     jmp   .Lusage
 
 .Lchk_argc:
@@ -228,10 +223,7 @@ _start:
     js    .Lerr_read2
     movq  %rax, %r15
 
-    cmpq  $1, %rbp
-    je    .Ldo_elf_zip
-    cmpq  $2, %rbp
-    je    .Ldo_elf_pdf
+    gas_je_cases q, %rbp, $1, .Ldo_elf_zip, $2, .Ldo_elf_pdf
     jmp   .Ldo_prefix
 
 # --- Template 1: ELF64 + ZIP ---
